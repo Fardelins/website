@@ -39,13 +39,14 @@ describe('TrackingCopy', () => {
     Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand });
     const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
 
+    const textareas = document.querySelectorAll('textarea').length;
     button.click();
     await settle();
     fixture.detectChanges();
 
     expect(execCommand).toHaveBeenCalledWith('copy');
     expect(button.textContent).toContain('Copied');
-    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.querySelectorAll('textarea')).toHaveLength(textareas);
   });
 
   it('copies the tracking number and keeps the confirmation inside the control', async () => {
