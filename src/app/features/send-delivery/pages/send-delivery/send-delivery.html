@@ -426,7 +426,7 @@
                           role="group"
                           aria-label="Saved pickup addresses"
                         >
-                          @for (address of savedAddresses(); track address.id) {
+                          @for (address of orderedAddresses(); track address.id) {
                             <button
                               type="button"
                               class="chip"
@@ -434,7 +434,7 @@
                               [disabled]="isSavedAddressUsedByOther('pickup', address.id)"
                               (click)="useSavedAddress('pickup', address.id)"
                             >
-                              {{ address.label }}
+                              {{ address.label }}{{ address.primary ? ' (primary)' : '' }}
                             </button>
                           }
                         </div>
@@ -528,6 +528,27 @@
                   </button>
                 }
               </div>
+
+              <label class="field">
+                <span>Apartment or gate code <em>Optional</em></span>
+                <input
+                  type="text"
+                  maxlength="50"
+                  placeholder="e.g. Apartment 6, gate code 38"
+                  [value]="draft().pickup.gateCode ?? ''"
+                  (input)="patchParty('pickup', { gateCode: $any($event.target).value })"
+                />
+              </label>
+              <label class="field">
+                <span>Directions for the courier <em>Optional</em></span>
+                <input
+                  type="text"
+                  maxlength="500"
+                  placeholder="e.g. Brown gate opposite the pharmacy"
+                  [value]="draft().pickup.instructions ?? ''"
+                  (input)="patchParty('pickup', { instructions: $any($event.target).value })"
+                />
+              </label>
             </section>
 
             <section class="leg leg--to" aria-labelledby="leg-to">
@@ -535,6 +556,34 @@
                 <span class="leg__dot leg__dot--to" aria-hidden="true"></span>
                 <h2 id="leg-to">To</h2>
               </header>
+
+              <div class="field recipient-find">
+                <label class="field__label" for="recipient-username">
+                  Fardelins username <em>Optional</em>
+                </label>
+                <div class="recipient-find__row">
+                  <input
+                    id="recipient-username"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="@username"
+                    [value]="recipientUsername()"
+                    (input)="recipientUsername.set($any($event.target).value)"
+                    (keydown.enter)="findRecipient($event)"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn--ghost"
+                    [disabled]="findingRecipient() || !recipientUsername().trim()"
+                    (click)="findRecipient()"
+                  >
+                    {{ findingRecipient() ? 'Finding...' : 'Find' }}
+                  </button>
+                </div>
+                @if (recipientResult()) {
+                  <span class="field__hint" role="status">{{ recipientResult() }}</span>
+                }
+              </div>
 
               <label
                 class="field"
@@ -663,7 +712,7 @@
                           role="group"
                           aria-label="Saved delivery addresses"
                         >
-                          @for (address of savedAddresses(); track address.id) {
+                          @for (address of orderedAddresses(); track address.id) {
                             <button
                               type="button"
                               class="chip"
@@ -671,7 +720,7 @@
                               [disabled]="isSavedAddressUsedByOther('dropoff', address.id)"
                               (click)="useSavedAddress('dropoff', address.id)"
                             >
-                              {{ address.label }}
+                              {{ address.label }}{{ address.primary ? ' (primary)' : '' }}
                             </button>
                           }
                         </div>
@@ -765,6 +814,27 @@
                   </button>
                 }
               </div>
+
+              <label class="field">
+                <span>Apartment or gate code <em>Optional</em></span>
+                <input
+                  type="text"
+                  maxlength="50"
+                  placeholder="e.g. Apartment 6, gate code 38"
+                  [value]="draft().dropoff.gateCode ?? ''"
+                  (input)="patchParty('dropoff', { gateCode: $any($event.target).value })"
+                />
+              </label>
+              <label class="field">
+                <span>Directions for the courier <em>Optional</em></span>
+                <input
+                  type="text"
+                  maxlength="500"
+                  placeholder="e.g. Brown gate opposite the pharmacy"
+                  [value]="draft().dropoff.instructions ?? ''"
+                  (input)="patchParty('dropoff', { instructions: $any($event.target).value })"
+                />
+              </label>
             </section>
           </div>
         }
@@ -1000,6 +1070,21 @@
                     </button>
                   }
                 </div>
+              }
+              @if (selectedRate(); as rate) {
+                @if (rate.courierId) {
+                  <button type="button" class="link-btn" (click)="reviewsFor.set(rate)">
+                    About {{ rate.courierName }}
+                  </button>
+                }
+              }
+              @if (reviewsFor(); as courier) {
+                <app-courier-reviews
+                  [courierId]="courier.courierId!"
+                  [courierName]="courier.courierName"
+                  [rate]="courier"
+                  (closed)="reviewsFor.set(null)"
+                />
               }
               @if (showErrors(3) && !canPay()) {
                 <span class="field__error">Pick a courier to continue.</span>

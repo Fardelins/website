@@ -33,6 +33,7 @@ export interface PreferredCourier {
   // rating/reviewCount come from /user/couriers; priceLabel and deliveryWindow are mock-only (a rate carries them, not a courier).
   rating?: number | null;
   reviewCount?: number | null;
+  deliveryCount?: number | null;
   priceLabel?: string | null;
   deliveryWindow?: string | null;
 }

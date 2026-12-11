@@ -10,6 +10,8 @@ export interface Option {
 export interface CourierRate {
   rateId: string;
   courierName: string;
+  /** The courier business, which its reviews are listed under. */
+  courierId?: string | null;
   logoUrl: string | null;
   /** The total charged: BE multiplies the rate by the parcel quantity. */
   priceLabel: string;
@@ -68,7 +70,19 @@ export interface PartyStep {
   /** Set when the address was picked from Google; cleared as soon as it is edited by hand. */
   latitude?: number;
   longitude?: number;
+  /** Apartment or gate code, 50 characters at most. */
+  gateCode?: string;
+  /** Directions for the courier, 500 characters at most. */
   instructions?: string;
+}
+
+/** BE's note shape; undefined when both fields are empty. */
+export function toNote(party: PartyStep) {
+  const apartment_gate_code = party.gateCode?.trim() || undefined;
+  const courier_directions = party.instructions?.trim() || undefined;
+  return apartment_gate_code || courier_directions
+    ? { apartment_gate_code, courier_directions }
+    : undefined;
 }
 
 /** Locality ids for a party's picked state and city, resolved from the page's option lists. */

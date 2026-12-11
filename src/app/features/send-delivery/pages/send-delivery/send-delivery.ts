@@ -26,6 +26,7 @@ import { PlaceDetails } from '@core/services/google-places.service';
 import { HapticsService } from '@core/services/haptics.service';
 import { matchCity, matchState } from '@core/services/place-match';
 import { ToastService } from '@core/services/toast.service';
+import { CourierReviews } from '../../components/courier-reviews/courier-reviews';
 import { SavedAddressesService, type SavedAddress } from '@core/services/saved-addresses.service';
 import { StorefrontService } from '@features/storefront/storefront.service';
 import { Storefront } from '@features/storefront/storefront.models';
@@ -79,7 +80,15 @@ type AddressSelection = { kind: 'saved'; id: string } | { kind: 'property'; id: 
 
 @Component({
   selector: 'app-send-delivery',
-  imports: [NgIcon, NgTemplateOutlet, TitleCasePipe, Skeleton, AddressSearch, MapPicker],
+  imports: [
+    NgIcon,
+    NgTemplateOutlet,
+    TitleCasePipe,
+    Skeleton,
+    AddressSearch,
+    MapPicker,
+    CourierReviews,
+  ],
   viewProviders: [
     provideIcons({
       solarAltArrowLeftBoldDuotone,
@@ -233,6 +242,15 @@ export class SendDelivery {
   );
   protected readonly selectedRate = computed(
     () => this.rates().find((rate) => rate.rateId === this.draft().rateId) ?? null,
+  );
+  protected readonly reviewsFor = signal<CourierRate | null>(null);
+  protected readonly recipientUsername = signal('');
+  protected readonly findingRecipient = signal(false);
+  protected readonly recipientResult = signal<string | null>(null);
+  protected readonly orderedAddresses = computed(() =>
+    [...this.savedAddresses()].sort(
+      (a, b) => Number(b.primary ?? false) - Number(a.primary ?? false),
+    ),
   );
   protected readonly matchingRates = computed(() => {
     const term = this.courierQuery().trim().toLowerCase();
@@ -553,6 +571,27 @@ export class SendDelivery {
     });
   }
 
+  protected async findRecipient(event?: Event): Promise<void> {
+    event?.preventDefault();
+    const username = this.recipientUsername().trim().replace(/^@/, '');
+    if (!username || this.findingRecipient()) return;
+    this.findingRecipient.set(true);
+    this.recipientResult.set(null);
+    try {
+      const found = await this.api.findRecipient(username);
+      if (!found) {
+        this.recipientResult.set(`No one has the username @${username}.`);
+        return;
+      }
+      if (found.fullName) this.patchParty('dropoff', { fullName: found.fullName });
+      this.recipientResult.set(`Found @${username}. Add their address and contact below.`);
+    } catch (error) {
+      this.recipientResult.set((error as Error).message);
+    } finally {
+      this.findingRecipient.set(false);
+    }
+  }
+
   protected patchParty(which: Party, patch: Partial<SendDraft['pickup']>): void {
     this.draft.update((draft) => ({ ...draft, [which]: { ...draft[which], ...patch } }));
   }
@@ -810,6 +849,30 @@ export class SendDelivery {
     this.patchParcel({ images: this.draft().parcel.images.filter((image) => image.id !== id) });
   }
 
+  /** Rates carry no ratings, so they come from the courier list. A failure just leaves them off. */
+  private async addCourierStats(request: number): Promise<void> {
+    try {
+      const couriers = await this.storefrontApi.preferredCouriers(1, 100);
+      if (request !== this.ratesRequest) return;
+      const byId = new Map(couriers.map((courier) => [courier.id, courier]));
+      this.rates.update((rates) =>
+        rates.map((rate) => {
+          const courier = byId.get(rate.courierId ?? '');
+          if (!courier) return rate;
+          const rated = rate.rating === null && Boolean(courier.reviewCount);
+          return {
+            ...rate,
+            rating: rated ? (courier.rating ?? null) : rate.rating,
+            reviewCount: rated ? (courier.reviewCount ?? null) : rate.reviewCount,
+            deliveriesMade: rate.deliveriesMade ?? courier.deliveryCount ?? null,
+          };
+        }),
+      );
+    } catch {
+      return;
+    }
+  }
+
   protected async loadRates(): Promise<void> {
     if (!this.parcelDone() || !this.dropoffDone()) return;
     const request = ++this.ratesRequest;
@@ -819,6 +882,7 @@ export class SendDelivery {
       const rates = await this.api.rates(this.draft());
       if (request !== this.ratesRequest) return;
       this.rates.set(rates);
+      void this.addCourierStats(request);
       this.courierLimit.set(COURIERS_PER_PAGE);
       if (!rates.length) {
         const { pickupType, deliveryType, priority } = this.draft();

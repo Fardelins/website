@@ -4,7 +4,6 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { injectLogisticsApiUrl } from '@core/services/logistics-api.config';
 import { parseApiError } from '@core/auth/auth.models';
-import { compressImage } from '@shared/utils/compress-image';
 import { MOCK_COURIERS } from '../../dev/mock-couriers';
 import {
   asBag,
@@ -23,17 +22,18 @@ import {
   SendDraft,
   handlingNote,
   toBeParcelType,
+  toNote,
   normalizePhone,
   toInternationalPhone,
 } from './send-delivery.model';
-
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+import { ImageUploadService } from '@core/services/image-upload.service';
 
 @Injectable({ providedIn: 'root' })
 export class SendDeliveryService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly apiUrl = injectLogisticsApiUrl();
+  private readonly imageUpload = inject(ImageUploadService);
 
   sizes(): Promise<Option[]> {
     return this.options('/shipment-sizes', true);
@@ -59,12 +59,33 @@ export class SendDeliveryService {
     return (await options).sort((a, b) => a.label.localeCompare(b.label));
   }
 
+  /** Name only: orders still need the typed address, which is what couriers are priced on. */
+  async findRecipient(username: string): Promise<{ fullName: string } | null> {
+    if (this.auth.isMockSession()) return { fullName: 'Aisha Badmus' };
+    try {
+      const body = await firstValueFrom(
+        this.http.get(this.apiUrl('/shipment/recipients/search'), { params: { username } }),
+      );
+      const found = readList(body)[0] ?? asBag(asBag(body)['data'] ?? body);
+      const record = asBag(found);
+      if (!readString(record, ['username'])) return null;
+      const fullName = [readString(record, ['first_name']), readString(record, ['last_name'])]
+        .filter(Boolean)
+        .join(' ');
+      return { fullName };
+    } catch (error) {
+      if ((error as { status?: number }).status === 404) return null;
+      throw new Error(parseApiError(error, "We couldn't look up that username."));
+    }
+  }
+
   async rates(draft: SendDraft): Promise<CourierRate[]> {
     if (this.auth.isMockSession()) {
       const count = Math.max(1, draft.parcel.quantity);
       return MOCK_COURIERS.map((courier) => ({
         rateId: courier.rateId,
         courierName: courier.name,
+        courierId: courier.rateId,
         logoUrl: courier.logoUrl,
         amount: courier.amount * count,
         priceLabel:
@@ -127,7 +148,11 @@ export class SendDeliveryService {
             sender_address: draft.pickup.address.trim(),
             sender_state_id: locations.pickup.stateId ?? undefined,
             sender_city_id: locations.pickup.cityId ?? undefined,
+            sender_latitude: draft.pickup.latitude,
+            sender_longitude: draft.pickup.longitude,
           },
+          sender_note: toNote(draft.pickup),
+          receiver_note: toNote(draft.dropoff),
           receiver_details: {
             receiver_fullname: draft.dropoff.fullName.trim(),
             receiver_phone:
@@ -173,36 +198,8 @@ export class SendDeliveryService {
     }
   }
 
-  async uploadImages(files: FileList | File[]): Promise<ParcelImage[]> {
-    if (this.auth.isMockSession()) {
-      return Array.from(files).map((file, index) => ({
-        id: `demo-image-${Date.now()}-${index}`,
-        link: URL.createObjectURL(file),
-      }));
-    }
-    const prepared = await Promise.all(Array.from(files).map(compressImage));
-    if (prepared.some((file) => file.size > MAX_IMAGE_BYTES)) {
-      throw new Error('One of those photos is too large. Please pick one under 10 MB.');
-    }
-    const form = new FormData();
-    prepared.forEach((file) => form.append('images', file, file.name));
-
-    let body: unknown;
-    try {
-      body = await firstValueFrom(
-        this.http.post(this.apiUrl('/upload/multiple-images/shipments'), form),
-      );
-    } catch (error) {
-      throw new Error(parseApiError(error, "We couldn't upload those images. Please try again."));
-    }
-    const images = readList(body)
-      .map((item) => ({
-        id: readString(item, ['id', '_id']) ?? '',
-        link: readString(item, ['link', 'url', 'path']) ?? '',
-      }))
-      .filter((image) => image.id && image.link);
-    if (!images.length) throw new Error("We couldn't upload those images. Please try again.");
-    return images;
+  uploadImages(files: FileList | File[]): Promise<ParcelImage[]> {
+    return this.imageUpload.upload(files);
   }
 
   private toRate(
@@ -235,6 +232,7 @@ export class SendDeliveryService {
         readString(courier, ['company_name', 'companyName', 'business_name', 'name']) ??
         readString(record, ['courier_name', 'name']) ??
         'Courier',
+      courierId: readString(courier, ['id', '_id']),
       logoUrl: readString(readList(courier['uploads'])[0], ['link', 'url']),
       amount,
       priceLabel: formatMoney(amount, currency) ?? 'Not available',

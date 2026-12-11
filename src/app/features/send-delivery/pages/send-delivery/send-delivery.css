@@ -1438,3 +1438,13 @@ fieldset.field > legend.field__label {
 :host-context(.dashboard-motion-off) .pane {
   transition: opacity 150ms ease;
 }
+
+.recipient-find__row {
+  display: flex;
+  gap: 8px;
+}
+
+.recipient-find__row input {
+  flex: 1 1 0;
+  min-width: 0;
+}

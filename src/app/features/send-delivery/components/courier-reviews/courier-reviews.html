@@ -1,0 +1,113 @@
+<dialog
+  #dialog
+  class="reviews"
+  aria-labelledby="reviews-title"
+  (cancel)="closed.emit()"
+  (click)="onBackdrop($event)"
+>
+  <div class="reviews__card">
+    <header class="reviews__top">
+      <div>
+        <h2 id="reviews-title">{{ courierName() }}</h2>
+        @if (count()) {
+          <p>{{ average()?.toFixed(1) }} out of 5, {{ count() }} reviews</p>
+        }
+      </div>
+      <button type="button" class="btn btn--ghost" (click)="closed.emit()">Close</button>
+    </header>
+
+    @if (rate(); as details) {
+      <dl class="reviews__facts">
+        <div>
+          <dt>Price</dt>
+          <dd>{{ details.priceLabel }}</dd>
+        </div>
+        @if (details.deliveryWindow) {
+          <div>
+            <dt>Delivers in</dt>
+            <dd>{{ details.deliveryWindow }}</dd>
+          </div>
+        }
+        @if (details.deliveriesMade !== null) {
+          <div>
+            <dt>Deliveries made</dt>
+            <dd>{{ details.deliveriesMade.toLocaleString() }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    <h3 class="reviews__heading">Reviews</h3>
+    <div class="reviews__filters" role="group" aria-label="Filter reviews">
+      <button
+        type="button"
+        [attr.aria-pressed]="filter().rating === null"
+        (click)="setFilter({ rating: null })"
+      >
+        All
+      </button>
+      @for (star of stars; track star) {
+        <button
+          type="button"
+          [attr.aria-pressed]="filter().rating === star"
+          (click)="setFilter({ rating: star })"
+        >
+          {{ star }} star
+        </button>
+      }
+      <button
+        type="button"
+        [attr.aria-pressed]="filter().withPhotos"
+        (click)="setFilter({ withPhotos: !filter().withPhotos })"
+      >
+        With photos
+      </button>
+    </div>
+
+    <ul class="reviews__list">
+      @for (review of reviews(); track $index) {
+        <li>
+          <p class="reviews__who">
+            <strong>{{ review.reviewer }}</strong>
+            <span>{{ review.score }} out of 5</span>
+            <span>{{ formatDate(review.created_at) }}</span>
+          </p>
+          @if (review.comment) {
+            <p>{{ review.comment }}</p>
+          }
+          @if (review.tags.length) {
+            <p class="reviews__tags">
+              @for (tag of review.tags; track tag) {
+                <span>{{ tagLabels[tag] ?? tag }}</span>
+              }
+            </p>
+          }
+          @if (review.images.length) {
+            <p class="reviews__photos">
+              @for (image of review.images; track image.id) {
+                <img [src]="image.link" alt="Photo from this review" width="72" height="72" />
+              }
+            </p>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (loading()) {
+      <p role="status">Loading reviews...</p>
+    } @else if (error()) {
+      <p class="form-error" role="alert">{{ error() }}</p>
+      <button type="button" class="btn btn--ghost" (click)="retry()">Try again</button>
+    } @else if (!reviews().length) {
+      <p>
+        {{
+          filter().rating === null && !filter().withPhotos
+            ? 'No reviews yet.'
+            : 'No reviews match this filter.'
+        }}
+      </p>
+    } @else if (hasMore()) {
+      <button type="button" class="btn btn--ghost" (click)="more()">Load more</button>
+    }
+  </div>
+</dialog>

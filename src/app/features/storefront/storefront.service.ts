@@ -233,6 +233,7 @@ function toPreferredCourier(source: unknown): PreferredCourier | null {
     reviewCount:
       readNumber(record, ['review_count', 'reviews_count', 'total_reviews', 'rating_count']) ??
       readNumber(account, ['review_count', 'reviews_count']),
+    deliveryCount: readNumber(record, ['delivery_count']),
     priceLabel: readString(record, ['price_label', 'formatted_price', 'rate_label']),
     deliveryWindow: readString(record, [
       'delivery_window',
