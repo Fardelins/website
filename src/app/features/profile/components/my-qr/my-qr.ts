@@ -34,6 +34,7 @@ const LOGO_SIZE_MODULES = 7;
 const THEME_KEY = 'fardelins.qr-card-theme';
 /** Draws the picture ahead of the tap, so the share sheet opens while the tap still counts as a gesture. */
 const WARM_UP_MS = 350;
+const CHECK_DELAY_MS = 400;
 
 /** The signed-in person's QR card: pick a colour, then share it as a picture with the link. */
 @Component({
@@ -78,6 +79,8 @@ export class MyQr {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly choiceValid = computed(() => USERNAME_PATTERN.test(this.choice()));
+  protected readonly taken = signal(false);
+  private checkTimer: ReturnType<typeof setTimeout> | undefined;
 
   private codeRequest = 0;
   private cardImage: { key: string; blob: Promise<Blob> } | null = null;
@@ -106,7 +109,10 @@ export class MyQr {
       clearTimeout(this.warmTimer);
       this.warmTimer = setTimeout(() => void this.cardPicture().catch(() => undefined), WARM_UP_MS);
     });
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.warmTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.warmTimer);
+      clearTimeout(this.checkTimer);
+    });
   }
 
   protected pickTheme(id: QrCardThemeId): void {
@@ -171,11 +177,21 @@ export class MyQr {
   protected onChoice(value: string): void {
     this.choice.set(value.trim());
     this.error.set(null);
+    this.taken.set(false);
+    clearTimeout(this.checkTimer);
+    if (this.choiceValid()) {
+      this.checkTimer = setTimeout(() => void this.check(this.choice()), CHECK_DELAY_MS);
+    }
+  }
+
+  private async check(username: string): Promise<void> {
+    const available = await this.profile.usernameAvailable(username);
+    if (username === this.choice()) this.taken.set(available === false);
   }
 
   protected async saveUsername(event: Event): Promise<void> {
     event.preventDefault();
-    if (!this.choiceValid() || this.saving()) return;
+    if (!this.choiceValid() || this.taken() || this.saving()) return;
     this.saving.set(true);
     this.error.set(null);
     try {

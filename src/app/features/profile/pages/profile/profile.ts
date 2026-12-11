@@ -38,13 +38,18 @@ import { AuthService } from '@core/auth/auth.service';
 import { DashboardPreferencesService } from '@core/services/dashboard-preferences.service';
 import { PlaceDetails } from '@core/services/google-places.service';
 import { matchCity, matchState, withoutCity } from '@core/services/place-match';
-import { SavedAddress, SavedAddressesService } from '@core/services/saved-addresses.service';
+import {
+  SavedAddress,
+  MAX_SAVED_ADDRESSES,
+  SavedAddressesService,
+} from '@core/services/saved-addresses.service';
 import type { ThemePreference } from '@core/services/dashboard-preferences.service';
 import { HapticsService } from '@core/services/haptics.service';
 import { SITE_NAME, SeoService } from '@core/services/seo.service';
 import { ToastService } from '@core/services/toast.service';
 import { AvatarCropper } from '@shared/components/avatar-cropper/avatar-cropper';
 import { AddressSearch } from '@shared/components/address-search/address-search';
+import { DeleteAccount } from '../../components/delete-account/delete-account';
 import { Combobox, ComboboxOption } from '@shared/components/combobox/combobox';
 import { EmptyState } from '@shared/components/empty-state/empty-state';
 import { Skeleton } from '@shared/components/skeleton/skeleton';
@@ -104,6 +109,7 @@ const OCR_SCAN_TIMEOUT_MS = 20_000;
     RouterLink,
     NgIcon,
     AddressSearch,
+    DeleteAccount,
     AvatarCropper,
     Combobox,
     EmptyState,
@@ -231,6 +237,10 @@ export class Profile {
   protected readonly loadingStates = signal(false);
   protected readonly loadingCities = signal(false);
   protected readonly savedAddresses = this.addressBook.items;
+  protected readonly maxAddresses = MAX_SAVED_ADDRESSES;
+  protected readonly addressesFull = computed(
+    () => this.savedAddresses().length >= MAX_SAVED_ADDRESSES,
+  );
   protected readonly pendingRemoval = signal<SavedAddress | null>(null);
   protected readonly editingAddress = signal<SavedAddress | null>(null);
   /** State and city are typed by hand only when asked for; a Google suggestion fills them otherwise. */
@@ -555,6 +565,11 @@ export class Profile {
     });
     this.haptics.success();
     this.appPromo.request('profile-saved');
+  }
+
+  protected togglePrimaryAddress(id: string): void {
+    this.addressBook.togglePrimary(id);
+    this.haptics.selection();
   }
 
   protected toggleAddressForm(): void {

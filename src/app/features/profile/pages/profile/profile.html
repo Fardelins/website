@@ -35,7 +35,12 @@
             {{ savingProfile() ? 'Saving...' : profileSaved() ? 'Saved' : 'Save Changes' }}
           </button>
         } @else if (activeTab() === 'addresses') {
-          <button type="button" class="btn btn--primary" (click)="toggleAddressForm()">
+          <button
+            type="button"
+            class="btn btn--primary"
+            [disabled]="addressesFull() && !addressFormOpen()"
+            (click)="toggleAddressForm()"
+          >
             {{ addressFormOpen() ? 'Cancel' : 'Add Address' }}
           </button>
         } @else if (activeTab() === 'storefront' && storefrontPage()?.hasStorefronts()) {
@@ -308,6 +313,11 @@
               </form>
             }
 
+            @if (addressesFull()) {
+              <p class="field__hint">
+                You can save up to {{ maxAddresses }} addresses. Remove one to add another.
+              </p>
+            }
             @if (savedAddresses().length) {
               <ul class="address-grid">
                 @for (address of savedAddresses(); track address.id) {
@@ -340,6 +350,14 @@
                       </div>
                       <div class="address-card__meta">
                         <p class="address-card__street">{{ addressSummary(address) }}</p>
+                        <button
+                          type="button"
+                          class="filter-chip"
+                          [attr.aria-pressed]="!!address.primary"
+                          (click)="togglePrimaryAddress(address.id)"
+                        >
+                          {{ address.primary ? 'Primary' : 'Make primary' }}
+                        </button>
                       </div>
                     </div>
                   </li>
@@ -429,6 +447,7 @@
               </div>
             </div>
           </form>
+          <app-delete-account />
         }
 
         @case ('verification') {

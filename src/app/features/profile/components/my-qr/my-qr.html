@@ -88,8 +88,14 @@
       <p class="form-error" role="alert">{{ error() }}</p>
     } @else if (choice() && !choiceValid()) {
       <p class="myqr__hint-plain">Use 2 to 25 letters or numbers, with no spaces or symbols.</p>
+    } @else if (taken()) {
+      <p class="form-error" role="alert">Username already taken</p>
     }
-    <button type="submit" class="btn btn--primary" [disabled]="!choiceValid() || saving()">
+    <button
+      type="submit"
+      class="btn btn--primary"
+      [disabled]="!choiceValid() || taken() || saving()"
+    >
       {{ saving() ? 'Saving…' : 'Save username' }}
     </button>
   </form>

@@ -13,7 +13,7 @@ import { MyQr } from './my-qr';
 describe('MyQr', () => {
   const user = signal<AuthUser | null>(null);
   const toast = { success: vi.fn(), error: vi.fn() };
-  const profile = { updateUsername: vi.fn() };
+  const profile = { updateUsername: vi.fn(), usernameAvailable: vi.fn() };
   const cardImages = { render: vi.fn(), save: vi.fn() };
   const render = cardImages.render;
   let fixture: ComponentFixture<MyQr>;
@@ -106,6 +106,20 @@ describe('MyQr', () => {
 
       expect(profile.updateUsername).toHaveBeenCalledWith('adaokafor');
       expect(toast.success).toHaveBeenCalledWith('Username saved');
+    });
+
+    it('says a username is taken before saving', async () => {
+      profile.usernameAvailable.mockResolvedValue(false);
+      user.set(base);
+      await mount();
+      const field = root().querySelector<HTMLInputElement>('input[name="username"]')!;
+      field.value = 'bamiboy';
+      field.dispatchEvent(new Event('input'));
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      fixture.detectChanges();
+
+      expect(root().textContent).toContain('Username already taken');
+      expect(root().querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     });
 
     it('shows why a username was refused', async () => {

@@ -7,7 +7,10 @@ export interface SavedAddress {
   address: string;
   state: string;
   city: string;
+  primary?: boolean;
 }
+
+export const MAX_SAVED_ADDRESSES = 4;
 
 const STORAGE_PREFIX = 'fardelins.saved-addresses';
 
@@ -33,7 +36,8 @@ export class SavedAddressesService {
     }
   }
 
-  add(address: Omit<SavedAddress, 'id'>): SavedAddress {
+  add(address: Omit<SavedAddress, 'id'>): SavedAddress | null {
+    if (this.addresses().length >= MAX_SAVED_ADDRESSES) return null;
     const saved = { ...address, id: crypto.randomUUID() };
     this.addresses.update((items) => [...items, saved]);
     this.persist();
@@ -42,7 +46,15 @@ export class SavedAddressesService {
 
   update(id: string, address: Omit<SavedAddress, 'id'>): void {
     this.addresses.update((items) =>
-      items.map((item) => (item.id === id ? { ...address, id } : item)),
+      items.map((item) => (item.id === id ? { ...address, id, primary: item.primary } : item)),
+    );
+    this.persist();
+  }
+
+  /** Only one address can be primary; choosing the current one switches it off. */
+  togglePrimary(id: string): void {
+    this.addresses.update((items) =>
+      items.map((item) => ({ ...item, primary: item.id === id && !item.primary })),
     );
     this.persist();
   }

@@ -537,3 +537,22 @@
   color: var(--dashboard-muted);
   font-size: 13px;
 }
+
+.address-card .filter-chip {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border: 1px solid var(--dashboard-border);
+  border-radius: var(--radius-100);
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.address-card .filter-chip[aria-pressed='true'] {
+  border-color: var(--rail-accent);
+  color: var(--rail-accent);
+  background: var(--rail-accent-wash);
+}

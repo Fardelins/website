@@ -1,0 +1,32 @@
+.danger {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 480px;
+  padding: 24px 16px;
+}
+
+.danger h3,
+.danger p {
+  margin: 0;
+}
+
+.danger form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.danger__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.danger__start {
+  color: var(--color-error, #d92d20);
+}
+
+.danger__button {
+  background: var(--color-error, #d92d20);
+}

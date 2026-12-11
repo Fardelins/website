@@ -1,0 +1,51 @@
+<section class="danger" aria-labelledby="delete-title">
+  <h3 id="delete-title">Delete account</h3>
+
+  @switch (step()) {
+    @case ('blocked') {
+      <p role="alert">
+        You have a parcel still open ({{ parcelId() }}). You can delete your account once it is
+        delivered or cancelled.
+      </p>
+      <button type="button" class="btn btn--ghost" (click)="cancel()">Close</button>
+    }
+    @case ('confirm') {
+      <form (submit)="remove($event)" novalidate>
+        <p>This removes your account and can't be undone. Type {{ email() }} to confirm.</p>
+        <label class="field">
+          <span>Your email address</span>
+          <input
+            type="email"
+            autocomplete="off"
+            [value]="typed()"
+            (input)="typed.set($any($event.target).value)"
+          />
+        </label>
+        <div class="danger__actions">
+          <button type="button" class="btn btn--ghost" (click)="cancel()">Keep my account</button>
+          <button type="submit" class="btn btn--primary danger__button" [disabled]="!matches()">
+            Delete account
+          </button>
+        </div>
+      </form>
+    }
+    @case ('deleting') {
+      <p role="status">Deleting your account...</p>
+    }
+    @default {
+      <p>Permanently remove your account and saved details.</p>
+      <button
+        type="button"
+        class="btn btn--ghost danger__start"
+        [disabled]="step() === 'checking'"
+        (click)="start()"
+      >
+        {{ step() === 'checking' ? 'Checking...' : 'Delete account' }}
+      </button>
+    }
+  }
+
+  @if (error()) {
+    <p class="form-error" role="alert">{{ error() }}</p>
+  }
+</section>

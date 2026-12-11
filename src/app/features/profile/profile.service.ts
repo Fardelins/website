@@ -124,6 +124,25 @@ export class ProfileService {
     }
   }
 
+  /** Null when it can't be told, so the save itself stays the judge. */
+  async usernameAvailable(username: string): Promise<boolean | null> {
+    if (this.isMockSession()) return true;
+    try {
+      const body = await firstValueFrom(
+        this.http.get(this.apiUrl(`/user/username-available/${encodeURIComponent(username)}`)),
+      );
+      // No response schema in the spec, so accept a bare boolean or an `available` flag.
+      const data = asBag(body)['data'] ?? body;
+      const flag =
+        typeof data === 'boolean'
+          ? data
+          : (asBag(data)['available'] ?? asBag(data)['is_available']);
+      return typeof flag === 'boolean' ? flag : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Sets the @handle the account's QR code and scanned link are built on. */
   async updateUsername(username: string): Promise<void> {
     const current = this.store.user();
@@ -135,6 +154,15 @@ export class ProfileService {
       }
     }
     if (current) this.store.setUser({ ...current, username });
+  }
+
+  async deleteAccount(): Promise<void> {
+    if (this.isMockSession()) return;
+    try {
+      await firstValueFrom(this.http.delete(this.apiUrl('/user/me')));
+    } catch (error) {
+      throw new Error(parseApiError(error, "We couldn't delete your account."));
+    }
   }
 
   async uploadAvatar(file: File): Promise<void> {
