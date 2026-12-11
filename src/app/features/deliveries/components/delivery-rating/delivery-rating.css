@@ -234,6 +234,101 @@
   gap: 14px;
 }
 
+.rate__chips--sent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rate__chips--sent .chip {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+.rate__locked {
+  margin: 0;
+  color: var(--dashboard-muted);
+  font-size: 0.85rem;
+}
+
+.rate__photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rate__photo {
+  position: relative;
+}
+
+.rate__photo img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.rate__photo button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-100);
+  color: #fff;
+  background: rgb(0 0 0 / 65%);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rate__add {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px dashed var(--dashboard-border);
+  border-radius: var(--radius-md);
+  color: var(--rail-accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.rate__add:focus-within {
+  box-shadow: 0 0 0 3px var(--dashboard-focus);
+}
+
+.rate__photo-error {
+  margin: 6px 0 0;
+  color: var(--color-error, #d92d20);
+  font-size: 0.85rem;
+}
+
+.rate__delete {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-error, #d92d20);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.rate__confirm p {
+  margin: 0 0 8px;
+}
+
+.rate__confirm .rate__danger {
+  background: var(--color-error, #d92d20);
+}
+
 .rate__quote {
   margin: 0;
   padding: 12px 14px;

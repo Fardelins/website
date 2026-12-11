@@ -15,6 +15,13 @@
       </div>
     }
 
+    @case ('deleted') {
+      <div class="rate__head">
+        <h2 id="rate-title">Review deleted</h2>
+        <p>A delivery can only be reviewed once.</p>
+      </div>
+    }
+
     @case ('done') {
       @if (saved(); as rating) {
         <div class="rate__done">
@@ -25,9 +32,11 @@
               </span>
               <h2 id="rate-title">You rated {{ courier() }} {{ savedVerdict() }}</h2>
             </div>
-            <button type="button" class="rate__edit" (click)="edit()">
-              <ng-icon name="solarPenBoldDuotone" aria-hidden="true" />Edit rating
-            </button>
+            @if (editable()) {
+              <button type="button" class="rate__edit" (click)="edit()">
+                <ng-icon name="solarPenBoldDuotone" aria-hidden="true" />Edit rating
+              </button>
+            }
           </header>
           <div class="rate__stars rate__stars--static" [attr.aria-label]="starLabel(rating.score)">
             @for (value of stars; track value) {
@@ -37,8 +46,53 @@
               </span>
             }
           </div>
+          @if (rating.tags?.length) {
+            <ul class="rate__chips rate__chips--sent" aria-label="What you picked">
+              @for (tag of rating.tags; track tag) {
+                <li class="chip chip--on">{{ tagLabels[tag] }}</li>
+              }
+            </ul>
+          }
           @if (rating.comment) {
             <p class="rate__quote">{{ rating.comment }}</p>
+          }
+          @if (rating.images?.length) {
+            <ul class="rate__photos" aria-label="Your photos">
+              @for (photo of rating.images; track photo.id) {
+                <li class="rate__photo">
+                  <img [src]="photo.link" alt="Photo from your review" width="72" height="72" />
+                </li>
+              }
+            </ul>
+          }
+          @if (!editable()) {
+            <p class="rate__locked">This review can no longer be changed.</p>
+          } @else if (confirmingDelete()) {
+            <div class="rate__confirm" role="alert">
+              <p>Delete your review? You can't review this delivery again.</p>
+              <div class="rate__actions">
+                <button
+                  type="button"
+                  class="btn btn--ghost"
+                  [disabled]="deleting()"
+                  (click)="confirmingDelete.set(false)"
+                >
+                  Keep it
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--primary rate__danger"
+                  [disabled]="deleting()"
+                  (click)="remove()"
+                >
+                  {{ deleting() ? 'Deleting...' : 'Delete review' }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="rate__delete" (click)="confirmingDelete.set(true)">
+              Delete review
+            </button>
           }
         </div>
       }
@@ -88,10 +142,10 @@
           <div
             class="rate__group"
             role="group"
-            [attr.aria-label]="positive() ? 'What went well' : 'What could be better'"
+            [attr.aria-label]="positive() ? 'What stood out' : 'What went wrong'"
           >
             <p class="rate__question">
-              {{ positive() ? 'What went well?' : 'What could be better?' }}
+              {{ positive() ? 'What stood out?' : 'What went wrong?' }}
             </p>
             <div class="rate__chips">
               @for (tag of options(); track tag) {
@@ -102,7 +156,7 @@
                   [attr.aria-pressed]="tags().includes(tag)"
                   (click)="toggleTag(tag)"
                 >
-                  {{ tag }}
+                  {{ tagLabels[tag] }}
                 </button>
               }
             </div>
@@ -120,6 +174,40 @@
             <span class="rate__count" aria-hidden="true">{{ note().length }}/{{ noteLimit }}</span>
           </label>
 
+          <div class="rate__group">
+            <p class="rate__question">
+              Add photos <em>Optional, up to {{ maxPhotos }}</em>
+            </p>
+            <ul class="rate__photos">
+              @for (photo of photos(); track photo.id) {
+                <li class="rate__photo">
+                  <img [src]="photo.link" alt="Photo to send" width="72" height="72" />
+                  <button type="button" aria-label="Remove photo" (click)="removePhoto(photo.id)">
+                    &times;
+                  </button>
+                </li>
+              }
+              @if (photos().length < maxPhotos) {
+                <li>
+                  <label class="rate__add">
+                    <input
+                      class="sr-only"
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      [disabled]="uploading()"
+                      (change)="addPhotos($event)"
+                    />
+                    {{ uploading() ? 'Adding...' : '+ Add' }}
+                  </label>
+                </li>
+              }
+            </ul>
+            @if (photoError()) {
+              <p class="rate__photo-error" role="alert">{{ photoError() }}</p>
+            }
+          </div>
+
           <div class="rate__actions">
             @if (editing()) {
               <button
@@ -131,7 +219,12 @@
                 Cancel
               </button>
             }
-            <button type="button" class="btn btn--primary" [disabled]="saving()" (click)="submit()">
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="saving() || uploading()"
+              (click)="submit()"
+            >
               {{ saving() ? 'Sending...' : editing() ? 'Update rating' : 'Submit rating' }}
             </button>
           </div>

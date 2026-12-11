@@ -39,7 +39,46 @@ describe('DeliveryRatingService', () => {
     http
       .expectOne((req) => req.url.endsWith('/v1/shipment-rating/FDL-1'))
       .flush({ data: { score: 4, comment: 'On time' } });
-    await expect(pending).resolves.toEqual({ score: 4, comment: 'On time' });
+    await expect(pending).resolves.toEqual({ score: 4, comment: 'On time', tags: [] });
+  });
+
+  it('keeps known tags and the edit flag', async () => {
+    const pending = service.get('FDL-1');
+    http
+      .expectOne((req) => req.url.endsWith('/v1/shipment-rating/FDL-1'))
+      .flush({ data: { score: 5, tags: ['on_time', 'mystery'], editable: false } });
+    await expect(pending).resolves.toEqual({
+      score: 5,
+      comment: '',
+      tags: ['on_time'],
+      editable: false,
+    });
+  });
+
+  it('marks an already reviewed delivery as not worth retrying', async () => {
+    const pending = service.save('FDL-1', { score: 5, comment: '' }, false);
+    http
+      .expectOne((req) => req.url.endsWith('/v1/shipment-rating/FDL-1'))
+      .flush({ code: 'REVIEW_ALREADY_EXISTS' }, { status: 409, statusText: 'Conflict' });
+    await expect(pending).rejects.toMatchObject({ final: true });
+  });
+
+  it('sends photo ids and deletes by tracking id', async () => {
+    const saving = service.save(
+      'FDL-1',
+      { score: 5, comment: '', images: [{ id: 'a', link: '/a.jpg' }] },
+      false,
+    );
+    const post = http.expectOne((req) => req.url.endsWith('/v1/shipment-rating/FDL-1'));
+    expect(post.request.body.images).toEqual(['a']);
+    post.flush({});
+    await saving;
+
+    const removing = service.remove('FDL-1');
+    const del = http.expectOne((req) => req.url.endsWith('/v1/shipment-rating/FDL-1'));
+    expect(del.request.method).toBe('DELETE');
+    del.flush({});
+    await removing;
   });
 
   it('surfaces other failures as errors', async () => {
@@ -54,7 +93,12 @@ describe('DeliveryRatingService', () => {
     const pending = service.save('FDL-1', { score: 5, comment: 'On time' }, false);
     const req = http.expectOne((r) => r.url.endsWith('/v1/shipment-rating/FDL-1'));
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ score: 5, comment: 'On time', anonymous: false });
+    expect(req.request.body).toEqual({
+      score: 5,
+      comment: 'On time',
+      tags: [],
+      anonymous: false,
+    });
     req.flush({ message: 'ok' });
     await expect(pending).resolves.toEqual({ score: 5, comment: 'On time' });
   });
@@ -63,6 +107,7 @@ describe('DeliveryRatingService', () => {
     const pending = service.save('FDL-1', { score: 2, comment: '' }, true);
     const req = http.expectOne((r) => r.url.endsWith('/v1/shipment-rating/FDL-1'));
     expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).not.toHaveProperty('anonymous');
     req.flush({});
     await pending;
   });
