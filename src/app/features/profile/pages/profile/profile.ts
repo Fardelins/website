@@ -548,6 +548,8 @@ export class Profile {
       address: String(values.get('address') ?? '').trim(),
       state: state.label,
       city,
+      gateCode: String(values.get('gateCode') ?? '').trim(),
+      directions: String(values.get('directions') ?? '').trim(),
       stateId: Number(state.id) || undefined,
       cityId:
         Number(this.cities().find((item) => item.label.toLowerCase() === city.toLowerCase())?.id) ||
@@ -615,13 +617,18 @@ export class Profile {
     }
   }
 
-  protected editingValue(field: 'label' | 'address' | 'state' | 'city'): string {
+  protected editingValue(
+    field: 'label' | 'address' | 'state' | 'city' | 'gateCode' | 'directions',
+  ): string {
     const picked = this.pickedPlace();
-    const fromPlace = picked && field !== 'label' ? picked[field] : undefined;
+    const fromPlace =
+      picked && (field === 'address' || field === 'state' || field === 'city')
+        ? picked[field]
+        : undefined;
     if (fromPlace !== undefined) return fromPlace;
     const address = this.editingAddress();
     if (!address) return '';
-    const raw = address[field];
+    const raw = address[field] ?? '';
     return field === 'state' || field === 'city' ? this.titleCasePipe.transform(raw) : raw;
   }
 

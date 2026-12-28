@@ -306,6 +306,26 @@
                     Enter address manually
                   </button>
                 }
+                <label class="field">
+                  <span>Apartment or gate code <em>Optional</em></span>
+                  <input
+                    name="gateCode"
+                    type="text"
+                    maxlength="100"
+                    placeholder="e.g. Apartment 6, gate code 38"
+                    [value]="editingValue('gateCode')"
+                  />
+                </label>
+                <label class="field">
+                  <span>Directions for the courier <em>Optional</em></span>
+                  <input
+                    name="directions"
+                    type="text"
+                    maxlength="500"
+                    placeholder="e.g. Brown gate opposite the pharmacy"
+                    [value]="editingValue('directions')"
+                  />
+                </label>
                 <div class="address-form__actions">
                   <button type="submit" class="btn btn--primary">
                     {{ editingAddress() ? 'Update Address' : 'Save Address' }}

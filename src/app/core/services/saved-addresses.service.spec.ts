@@ -84,6 +84,45 @@ describe('SavedAddressesService', () => {
     expect((await pending).ok).toBe(true);
   });
 
+  it('sends gate code and directions, and clears only the gate code on edit', async () => {
+    const service = TestBed.inject(SavedAddressesService);
+    service.load('customer-a');
+    http.expectOne('/v1/user/addresses').flush({ data: [] });
+
+    const create = service.add({
+      label: 'home',
+      address: '12 Admiralty Way',
+      state: 'Lagos',
+      city: '',
+      gateCode: 'Gate 4',
+      directions: 'Call me',
+    });
+    const post = http.expectOne((req) => req.method === 'POST');
+    expect(post.request.body).toEqual(
+      expect.objectContaining({ apartment_gate_code: 'Gate 4', courier_directions: 'Call me' }),
+    );
+    post.flush({ data: apiAddress('a1', 'home') });
+    await Promise.resolve();
+    http.expectOne((req) => req.method === 'GET').flush({ data: [apiAddress('a1', 'home', true)] });
+    await create;
+
+    const edit = service.update('a1', {
+      label: 'home',
+      address: '12 Admiralty Way',
+      state: 'Lagos',
+      city: '',
+      gateCode: '',
+      directions: '',
+    });
+    const patch = http.expectOne((req) => req.method === 'PATCH');
+    expect(patch.request.body['apartment_gate_code']).toBeNull();
+    expect(patch.request.body).not.toHaveProperty('courier_directions');
+    patch.flush({ data: apiAddress('a1', 'home') });
+    await Promise.resolve();
+    http.expectOne((req) => req.method === 'GET').flush({ data: [] });
+    await edit;
+  });
+
   it('turns a duplicate label (409) into a friendly message', async () => {
     const service = TestBed.inject(SavedAddressesService);
     service.load('customer-a');

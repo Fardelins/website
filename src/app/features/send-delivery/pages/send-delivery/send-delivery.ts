@@ -613,6 +613,8 @@ export class SendDelivery {
       city: '',
       latitude: undefined,
       longitude: undefined,
+      ...(address.gateCode ? { gateCode: address.gateCode.slice(0, 50) } : {}),
+      ...(address.directions ? { instructions: address.directions } : {}),
     });
     this.savedAddressOpen.set(null);
     this.manualAddressOpen.update((open) => ({ ...open, [which]: false }));

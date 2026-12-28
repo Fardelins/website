@@ -92,7 +92,7 @@ export class SavedAddressesService {
     return this.send(() =>
       this.http.patch<{ data: ApiAddress }>(
         this.apiUrl(`/user/addresses/${id}`),
-        createBody(input),
+        createBody(input, true),
       ),
     );
   }
@@ -183,7 +183,7 @@ function fromApi(item: ApiAddress): SavedAddress {
 }
 
 /** Omits empty optional fields: the server rejects null on PATCH, and ids it can geocode itself. */
-function createBody(input: SavedAddressInput): Record<string, unknown> {
+function createBody(input: SavedAddressInput, editing = false): Record<string, unknown> {
   const body: Record<string, unknown> = {
     label: input.label.trim(),
     location: {
@@ -193,7 +193,9 @@ function createBody(input: SavedAddressInput): Record<string, unknown> {
     },
     is_enabled: true,
   };
+  // Only the gate code can be cleared (null); the server rejects null directions on PATCH.
   if (input.gateCode?.trim()) body['apartment_gate_code'] = input.gateCode.trim();
+  else if (editing) body['apartment_gate_code'] = null;
   if (input.directions?.trim()) body['courier_directions'] = input.directions.trim();
   return body;
 }
