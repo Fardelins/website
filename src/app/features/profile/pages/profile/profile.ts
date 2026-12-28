@@ -521,7 +521,7 @@ export class Profile {
     }
   }
 
-  protected saveAddress(event: SubmitEvent): void {
+  protected async saveAddress(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
     if (!form.reportValidity()) return;
@@ -542,17 +542,25 @@ export class Profile {
       return;
     }
     this.error.set(null);
+    const city = manual ? this.fieldValue(form, 'city') : this.resolvedPlace('city');
     const payload = {
       label: String(values.get('label') ?? '').trim(),
       address: String(values.get('address') ?? '').trim(),
       state: state.label,
-      city: manual ? this.fieldValue(form, 'city') : this.resolvedPlace('city'),
+      city,
+      stateId: Number(state.id) || undefined,
+      cityId:
+        Number(this.cities().find((item) => item.label.toLowerCase() === city.toLowerCase())?.id) ||
+        undefined,
     };
     const editing = this.editingAddress();
-    if (editing) {
-      this.addressBook.update(editing.id, payload);
-    } else {
-      this.addressBook.add(payload);
+    const result = editing
+      ? await this.addressBook.update(editing.id, payload)
+      : await this.addressBook.add(payload);
+    if (!result.ok) {
+      this.error.set(result.message);
+      this.haptics.error();
+      return;
     }
     form.reset();
     this.cities.set([]);
@@ -567,8 +575,9 @@ export class Profile {
     this.appPromo.request('profile-saved');
   }
 
-  protected togglePrimaryAddress(id: string): void {
-    this.addressBook.togglePrimary(id);
+  protected async togglePrimaryAddress(id: string): Promise<void> {
+    const result = await this.addressBook.setPrimary(id);
+    if (!result.ok) this.toast.error(result.message);
     this.haptics.selection();
   }
 
@@ -677,15 +686,18 @@ export class Profile {
     return place ? `${address.address}, ${this.titleCasePipe.transform(place)}` : address.address;
   }
 
-  protected confirmRemoveAddress(): void {
+  protected async confirmRemoveAddress(): Promise<void> {
     const address = this.pendingRemoval();
     if (!address) return;
-    const index = this.savedAddresses().findIndex((item) => item.id === address.id);
-    this.addressBook.remove(address.id);
+    const result = await this.addressBook.remove(address.id);
     this.pendingRemoval.set(null);
+    if (!result.ok) {
+      this.toast.error(result.message);
+      return;
+    }
     this.toast.success('Address removed', {
       description: address.label,
-      actions: [{ label: 'Undo', run: () => this.addressBook.restore(address, index) }],
+      actions: [{ label: 'Undo', run: () => void this.addressBook.restore(address) }],
     });
     this.haptics.light();
   }

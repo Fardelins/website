@@ -1,97 +1,141 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { AuthService } from '@core/auth/auth.service';
 import { MAX_SAVED_ADDRESSES, SavedAddressesService } from './saved-addresses.service';
 
+const apiAddress = (id: string, label: string, isDefault = false) => ({
+  id,
+  label,
+  is_default: isDefault,
+  apartment_gate_code: null,
+  courier_directions: null,
+  location: {
+    address: '12 Admiralty Way',
+    city: { id: 1, name: 'lekki' },
+    state: { id: 2, name: 'lagos' },
+  },
+});
+
 describe('SavedAddressesService', () => {
+  const mock = signal(false);
+  let http: HttpTestingController;
+
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({});
+    mock.set(false);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { isMockSession: mock } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('keeps each account address book isolated', () => {
-    const service = TestBed.inject(SavedAddressesService);
+  afterEach(() => http.verify());
 
+  it('loads addresses from the API and maps the default to primary', async () => {
+    const service = TestBed.inject(SavedAddressesService);
     service.load('customer-a');
-    service.add({
+    http
+      .expectOne('/v1/user/addresses')
+      .flush({ data: [apiAddress('a1', 'home', true), apiAddress('a2', 'work')] });
+    await Promise.resolve();
+
+    expect(service.items()).toEqual([
+      expect.objectContaining({
+        id: 'a1',
+        label: 'home',
+        state: 'lagos',
+        city: 'lekki',
+        primary: true,
+      }),
+      expect.objectContaining({ id: 'a2', primary: false }),
+    ]);
+  });
+
+  it('posts a new address without empty optional fields, then reloads', async () => {
+    const service = TestBed.inject(SavedAddressesService);
+    service.load('customer-a');
+    http.expectOne('/v1/user/addresses').flush({ data: [] });
+
+    const pending = service.add({
+      label: ' Office ',
+      address: '4 Marina Road',
+      state: 'Lagos',
+      city: 'Lagos Island',
+      stateId: 2,
+    });
+    const post = http.expectOne((req) => req.method === 'POST');
+    expect(post.request.body).toEqual({
+      label: 'Office',
+      location: { address: '4 Marina Road', state_id: 2 },
+      is_enabled: true,
+    });
+    post.flush({ data: apiAddress('a3', 'office') });
+    await Promise.resolve();
+    http
+      .expectOne((req) => req.method === 'GET')
+      .flush({ data: [apiAddress('a3', 'office', true)] });
+
+    expect((await pending).ok).toBe(true);
+  });
+
+  it('turns a duplicate label (409) into a friendly message', async () => {
+    const service = TestBed.inject(SavedAddressesService);
+    service.load('customer-a');
+    http.expectOne('/v1/user/addresses').flush({ data: [] });
+
+    const pending = service.add({
+      label: 'home',
+      address: '12 Admiralty Way',
+      state: 'Lagos',
+      city: '',
+    });
+    http
+      .expectOne((req) => req.method === 'POST')
+      .flush({ message: 'dup' }, { status: 409, statusText: 'Conflict' });
+
+    expect(await pending).toEqual({
+      ok: false,
+      message: 'You already have an address with that label.',
+    });
+  });
+
+  it('refuses a sixth address without calling the API', async () => {
+    const service = TestBed.inject(SavedAddressesService);
+    service.load('customer-a');
+    http.expectOne('/v1/user/addresses').flush({
+      data: Array.from({ length: MAX_SAVED_ADDRESSES }, (_, i) => apiAddress(`a${i}`, `l${i}`)),
+    });
+    await Promise.resolve();
+
+    const result = await service.add({
+      label: 'extra',
+      address: '1 Long Street',
+      state: 'Lagos',
+      city: '',
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it('keeps a browser-only address book for the dev mock account', async () => {
+    mock.set(true);
+    const service = TestBed.inject(SavedAddressesService);
+    service.load('mock');
+    const result = await service.add({
       label: 'Home',
       address: '12 Admiralty Way',
       state: 'Lagos',
       city: 'Lekki',
     });
-
-    service.load('customer-b');
+    expect(result.ok).toBe(true);
+    await service.setPrimary(service.items()[0].id);
+    expect(service.items()[0].primary).toBe(true);
+    await service.remove(service.items()[0].id);
     expect(service.items()).toEqual([]);
-
-    service.load('customer-a');
-    expect(service.items()).toEqual([
-      expect.objectContaining({ label: 'Home', state: 'Lagos', city: 'Lekki' }),
-    ]);
-  });
-
-  it('removes a saved address from persistent storage', () => {
-    const service = TestBed.inject(SavedAddressesService);
-    service.load('customer-a');
-    const address = service.add({
-      label: 'Office',
-      address: '4 Marina Road',
-      state: 'Lagos',
-      city: 'Lagos Island',
-    })!;
-
-    service.remove(address.id);
-    service.load('customer-b');
-    service.load('customer-a');
-
-    expect(service.items()).toEqual([]);
-  });
-
-  it('restores a removed address at its old position', () => {
-    const service = TestBed.inject(SavedAddressesService);
-    service.load('customer-a');
-    const home = service.add({
-      label: 'Home',
-      address: '1 A Road',
-      state: 'Lagos',
-      city: 'Ikeja',
-    })!;
-    const office = service.add({
-      label: 'Office',
-      address: '2 B Road',
-      state: 'Lagos',
-      city: 'Yaba',
-    })!;
-
-    service.remove(home.id);
-    service.restore(home, 0);
-    service.restore(home, 0);
-    service.load('customer-b');
-    service.load('customer-a');
-
-    expect(service.items().map((item) => item.id)).toEqual([home.id, office.id]);
-  });
-
-  it('stops at the limit', () => {
-    const service = TestBed.inject(SavedAddressesService);
-    service.load('customer-a');
-    const place = { label: 'A', address: '1 Road', state: 'Lagos', city: 'Ikeja' };
-    for (let i = 0; i < MAX_SAVED_ADDRESSES; i++) service.add(place);
-
-    expect(service.add(place)).toBeNull();
-    expect(service.count()).toBe(MAX_SAVED_ADDRESSES);
-  });
-
-  it('keeps one primary, which can be switched off and survives an edit', () => {
-    const service = TestBed.inject(SavedAddressesService);
-    service.load('customer-a');
-    const place = { label: 'A', address: '1 Road', state: 'Lagos', city: 'Ikeja' };
-    const home = service.add(place)!;
-    const work = service.add(place)!;
-
-    service.togglePrimary(home.id);
-    service.togglePrimary(work.id);
-    service.update(work.id, { ...place, label: 'Office' });
-    expect(service.items().map((item) => item.primary)).toEqual([false, true]);
-
-    service.togglePrimary(work.id);
-    expect(service.items().some((item) => item.primary)).toBe(false);
   });
 });
