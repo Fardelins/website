@@ -11,7 +11,7 @@ import { OtpInput, OtpStatus } from '@shared/components/otp-input/otp-input';
 import { AuthShell } from '../../components/auth-shell/auth-shell';
 
 const OTP_LENGTH = 4;
-const RESEND_COOLDOWN_S = 45;
+const RESEND_COOLDOWN_S = 60;
 // Lets the success pop actually play before the route change tears the component down.
 const SUCCESS_PAUSE_MS = 500;
 
