@@ -11,7 +11,7 @@ import { SITE_NAME, SeoService } from '@core/services/seo.service';
 import { parseApiError } from '@core/auth/auth.models';
 import { AuthShell } from '../../components/auth-shell/auth-shell';
 
-const RESEND_COOLDOWN_S = 45;
+const RESEND_COOLDOWN_S = 60;
 
 // Signup verification is a link in the email, not a code, clicking it hits the API's own
 // /auth/verify/{token} directly, which redirects back to /email-verified when it's done.
