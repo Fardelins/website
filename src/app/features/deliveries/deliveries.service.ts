@@ -367,7 +367,12 @@ export class DeliveriesService {
       receiverPhone: readString(record, ['receiver_phone']),
       receiverEmail: readString(record, ['receiver_email']),
       courierContact:
-        [readString(business, ['helpline']), readString(business, ['contact_email'])]
+        [
+          ...readList(business['helplines']).filter(
+            (value): value is string => typeof value === 'string' && value.length > 0,
+          ),
+          readString(business, ['contact_email']),
+        ]
           .filter(Boolean)
           .join(' · ') || null,
     };

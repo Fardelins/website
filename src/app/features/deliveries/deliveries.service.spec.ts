@@ -309,7 +309,7 @@ describe('DeliveriesService account cache', () => {
           hub: {
             courier_business: {
               company_name: 'Fardelins',
-              helpline: '+2348000000000',
+              helplines: ['+2348000000000', '+2348000000001'],
               contact_email: 'help@fardelins.io',
               currency: { code: 'NGN' },
               owner: { email: 'owner@example.com', phone: '+2348111111111' },
@@ -332,7 +332,7 @@ describe('DeliveriesService account cache', () => {
         deliveryTypeLabel: 'Courier office',
         senderPhone: '+2348012345678',
         receiverEmail: 'r@example.com',
-        courierContact: '+2348000000000 · help@fardelins.io',
+        courierContact: '+2348000000000 · +2348000000001 · help@fardelins.io',
       }),
     );
     expect(JSON.stringify(detail)).not.toContain('owner@example.com');
