@@ -371,11 +371,21 @@ export class DeliveriesService {
           ...readList(business['helplines']).filter(
             (value): value is string => typeof value === 'string' && value.length > 0,
           ),
-          readString(business, ['contact_email']),
+          ...this.contactEmails(business),
         ]
           .filter(Boolean)
           .join(' · ') || null,
     };
+  }
+
+  /** Hub then business contact emails (`contact_emails`), falling back to the single `contact_email`. */
+  private contactEmails(business: Record<string, unknown>): string[] {
+    const emails = readList(business['contact_emails']).filter(
+      (value): value is string => typeof value === 'string' && value.length > 0,
+    );
+    if (emails.length) return emails;
+    const single = readString(business, ['contact_email']);
+    return single ? [single] : [];
   }
 
   /** The newest of the shipment's, order's and tracking events' timestamps. */
